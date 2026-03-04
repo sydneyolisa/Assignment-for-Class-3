@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scrabble board</title>
+    <style>
+      td {
+        height: 6.66%;
+        width: 6.66%;
+        background-color: gray;
+        text-align: center;
+      }
+
+      .tw {
+        background-color: red;
+      }
+
+      .dl {
+        background-color: aqua;
+      }
+
+      .dw {
+        background-color: pink;
+      }
+
+      .tl {
+        background-color: blue;
+      }
+
+      .Star {
+        background-color: pink;
+      }
+    </style>
+  </head>
+  <body>
+    <table border="2" style="width: 1000px; height: 1000px">
+      <tr>
+        <td class="tw">Triple Word Score</td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tw">Triple Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td class="tw">Triple Word Score</td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td class="tw">Triple Word Score</td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="Star">Star</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td class="tw">Triple Word Score</td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tl">Triple Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dw">Double Word Score</td>
+        <td></td>
+      </tr>
+
+      <tr>
+        <td class="tw">Triple Word Score</td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="tw">Triple Word Score</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td class="dl">Double Letter Score</td>
+        <td></td>
+        <td></td>
+        <td class="tw">Triple Word Score</td>
+      </tr>
+    </table>
+  </body>
+</html>

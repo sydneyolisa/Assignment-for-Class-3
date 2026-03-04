@@ -1,0 +1,4086 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scrabble</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #1a1208;
+        --felt: #1e3a1e;
+        --felt-light: #254d25;
+        --board-bg: #2d5a1b;
+        --tile-bg: #f5e6c8;
+        --tile-shadow: #b8945a;
+        --tile-text: #2a1a05;
+        --gold: #c9a84c;
+        --gold-light: #e8c97a;
+        --cream: #fdf6e3;
+        --red-sq: #8b1a1a;
+        --pink-sq: #c97a7a;
+        --blue-sq: #1a4a8b;
+        --lblue-sq: #4a7abf;
+        --rack-bg: #3d2b0d;
+        --text-light: #e8d5a3;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg);
+        background-image:
+          radial-gradient(ellipse at 20% 20%, #2a1a0a 0%, transparent 50%),
+          radial-gradient(ellipse at 80% 80%, #0a1a0a 0%, transparent 50%);
+        font-family: "Crimson Text", Georgia, serif;
+        color: var(--text-light);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 16px 8px;
+        overflow-x: hidden;
+      }
+
+      /* Grain overlay */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+        pointer-events: none;
+        z-index: 1000;
+        opacity: 0.4;
+      }
+
+      h1 {
+        font-family: "Playfair Display", serif;
+        font-size: 2.2rem;
+        font-weight: 900;
+        color: var(--gold);
+        letter-spacing: 0.15em;
+        text-shadow:
+          0 0 30px rgba(201, 168, 76, 0.4),
+          2px 2px 0 #5a3a00;
+        margin-bottom: 4px;
+      }
+
+      .subtitle {
+        font-style: italic;
+        color: #8a7050;
+        font-size: 0.9rem;
+        letter-spacing: 0.08em;
+        margin-bottom: 12px;
+      }
+
+      /* Score Panel */
+      .score-panel {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 14px;
+        align-items: stretch;
+      }
+
+      .player-card {
+        background: linear-gradient(135deg, #2a1e0a, #1a1208);
+        border: 1px solid #4a3520;
+        border-radius: 8px;
+        padding: 10px 20px;
+        text-align: center;
+        min-width: 120px;
+        transition: all 0.3s;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .player-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 8px;
+        border: 2px solid transparent;
+        transition: border-color 0.3s;
+      }
+
+      .player-card.active::before {
+        border-color: var(--gold);
+        box-shadow:
+          0 0 20px rgba(201, 168, 76, 0.3),
+          inset 0 0 20px rgba(201, 168, 76, 0.05);
+      }
+
+      .player-card.active {
+        background: linear-gradient(135deg, #3a2810, #251a06);
+      }
+
+      .player-label {
+        font-family: "Playfair Display", serif;
+        font-size: 0.75rem;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #7a6040;
+        margin-bottom: 2px;
+      }
+
+      .player-card.active .player-label {
+        color: var(--gold-light);
+      }
+
+      .player-score {
+        font-family: "Playfair Display", serif;
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--cream);
+        line-height: 1;
+      }
+
+      .player-card.active .player-score {
+        color: var(--gold);
+      }
+
+      .turn-badge {
+        font-size: 0.65rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin-top: 2px;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      .player-card.active .turn-badge {
+        opacity: 1;
+      }
+
+      .tiles-left {
+        background: #1a1208;
+        border: 1px solid #3a2a14;
+        border-radius: 8px;
+        padding: 10px 16px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .tiles-left-num {
+        font-family: "Playfair Display", serif;
+        font-size: 1.6rem;
+        color: #7a6040;
+      }
+
+      .tiles-left-label {
+        font-size: 0.65rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #4a3520;
+      }
+
+      /* Board */
+      .board-wrapper {
+        background: linear-gradient(145deg, #2a1e0a, #1a1208);
+        border: 3px solid var(--gold);
+        border-radius: 8px;
+        padding: 10px;
+        box-shadow:
+          0 8px 40px rgba(0, 0, 0, 0.8),
+          inset 0 1px 0 rgba(201, 168, 76, 0.2);
+        position: relative;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(15, 1fr);
+        gap: 1.5px;
+        background: #0a0800;
+        border: 1px solid #2a1e0a;
+      }
+
+      .sq {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 9px;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          filter 0.15s,
+          transform 0.1s;
+        position: relative;
+        text-align: center;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        user-select: none;
+      }
+
+      .sq:hover:not(.locked):not(.has-tile) {
+        filter: brightness(1.3);
+      }
+      .sq.can-place {
+        outline: 2px solid rgba(201, 168, 76, 0.6);
+        outline-offset: -2px;
+      }
+
+      .sq-normal {
+        background: var(--board-bg);
+        color: rgba(255, 255, 255, 0);
+      }
+      .sq-tw {
+        background: var(--red-sq);
+        color: #f5b8b8;
+        font-size: 7px;
+      }
+      .sq-dw {
+        background: var(--pink-sq);
+        color: #fde8e8;
+        font-size: 7px;
+      }
+      .sq-tl {
+        background: var(--blue-sq);
+        color: #b8d0f5;
+        font-size: 7px;
+      }
+      .sq-dl {
+        background: var(--lblue-sq);
+        color: #ddeeff;
+        font-size: 7px;
+      }
+      .sq-star {
+        background: var(--pink-sq);
+        color: #fde8e8;
+        font-size: 14px;
+      }
+
+      /* Tile on board */
+      .sq.has-tile {
+        cursor: default;
+      }
+
+      .sq.locked .board-tile {
+        background: linear-gradient(145deg, #f0d9a8, #d4b87a);
+        color: var(--tile-text);
+      }
+
+      .sq.new-tile .board-tile {
+        background: linear-gradient(145deg, #fffde0, #f5e888);
+        color: var(--tile-text);
+        animation: tilePlace 0.2s ease-out;
+      }
+
+      @keyframes tilePlace {
+        0% {
+          transform: scale(1.4);
+          opacity: 0.5;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      .board-tile {
+        width: 28px;
+        height: 28px;
+        border-radius: 3px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: "Playfair Display", serif;
+        font-weight: 700;
+        font-size: 14px;
+        box-shadow:
+          0 2px 3px rgba(0, 0, 0, 0.4),
+          inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        position: relative;
+        flex-direction: column;
+        line-height: 1;
+      }
+
+      .board-tile .tile-letter {
+        font-size: 13px;
+      }
+      .board-tile .tile-pts {
+        font-size: 6px;
+        font-weight: 400;
+        position: absolute;
+        bottom: 1px;
+        right: 2px;
+        opacity: 0.7;
+        font-family: "Crimson Text", serif;
+      }
+
+      /* Rack */
+      .rack-area {
+        margin-top: 14px;
+        background: linear-gradient(180deg, #3d2b0d, #2a1e08);
+        border: 2px solid #5a4020;
+        border-radius: 10px;
+        padding: 12px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        box-shadow:
+          0 4px 20px rgba(0, 0, 0, 0.5),
+          inset 0 1px 0 rgba(201, 168, 76, 0.15);
+        min-width: 340px;
+      }
+
+      .rack-label {
+        font-size: 0.65rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #5a4020;
+      }
+
+      .rack {
+        display: flex;
+        gap: 6px;
+        min-height: 52px;
+        align-items: center;
+      }
+
+      .rack-tile {
+        width: 46px;
+        height: 50px;
+        background: linear-gradient(145deg, #f5e6c8, #e0c98a);
+        color: var(--tile-text);
+        border-radius: 5px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        font-family: "Playfair Display", serif;
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1;
+        box-shadow:
+          0 3px 6px rgba(0, 0, 0, 0.4),
+          inset 0 1px 0 rgba(255, 255, 255, 0.5),
+          0 1px 0 var(--tile-shadow);
+        transition:
+          transform 0.15s,
+          box-shadow 0.15s;
+        position: relative;
+        border: 1px solid #c8a060;
+        user-select: none;
+      }
+
+      .rack-tile .tile-pts {
+        font-size: 8px;
+        font-weight: 400;
+        font-family: "Crimson Text", serif;
+        position: absolute;
+        bottom: 3px;
+        right: 4px;
+        opacity: 0.6;
+      }
+
+      .rack-tile:hover {
+        transform: translateY(-6px);
+        box-shadow:
+          0 8px 16px rgba(0, 0, 0, 0.5),
+          inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      }
+
+      .rack-tile.selected {
+        transform: translateY(-12px);
+        background: linear-gradient(145deg, #ffffff, #f5e888);
+        box-shadow:
+          0 12px 24px rgba(201, 168, 76, 0.5),
+          inset 0 1px 0 rgba(255, 255, 255, 0.8),
+          0 0 0 2px var(--gold);
+      }
+
+      .rack-tile.blank-tile {
+        font-size: 14px;
+        color: #8a7050;
+      }
+
+      /* Controls */
+      .controls {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .btn {
+        padding: 8px 18px;
+        font-family: "Playfair Display", serif;
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: all 0.15s;
+        text-transform: uppercase;
+      }
+
+      .btn-submit {
+        background: linear-gradient(135deg, #2d6b1a, #1a4a0a);
+        color: #a8e880;
+        border: 1px solid #3a8a20;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .btn-submit:hover {
+        background: linear-gradient(135deg, #3a8a20, #256014);
+        transform: translateY(-1px);
+      }
+
+      .btn-recall {
+        background: linear-gradient(135deg, #6b4a1a, #4a3010);
+        color: #e8c870;
+        border: 1px solid #8a6020;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .btn-recall:hover {
+        background: linear-gradient(135deg, #8a6020, #5a4015);
+        transform: translateY(-1px);
+      }
+
+      .btn-pass {
+        background: linear-gradient(135deg, #4a1a1a, #2a0a0a);
+        color: #e88080;
+        border: 1px solid #8a2020;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .btn-pass:hover {
+        background: linear-gradient(135deg, #6a2020, #3a1010);
+        transform: translateY(-1px);
+      }
+
+      .btn-exchange {
+        background: linear-gradient(135deg, #1a2a6b, #0a1a4a);
+        color: #80a8e8;
+        border: 1px solid #2040a0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+      .btn-exchange:hover {
+        background: linear-gradient(135deg, #2040a0, #1530a0);
+        transform: translateY(-1px);
+      }
+
+      /* Message */
+      .message {
+        margin-top: 10px;
+        padding: 8px 20px;
+        background: rgba(0, 0, 0, 0.4);
+        border-radius: 5px;
+        font-style: italic;
+        color: #a09070;
+        font-size: 0.9rem;
+        min-height: 32px;
+        text-align: center;
+        border: 1px solid #2a1e0a;
+        min-width: 340px;
+        transition: color 0.3s;
+      }
+
+      .message.good {
+        color: #80d840;
+      }
+      .message.bad {
+        color: #e84040;
+      }
+      .message.info {
+        color: var(--gold-light);
+      }
+
+      /* Exchange modal */
+      .overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 500;
+        justify-content: center;
+        align-items: center;
+      }
+      .overlay.show {
+        display: flex;
+      }
+
+      .modal {
+        background: linear-gradient(145deg, #2a1e0a, #1a1208);
+        border: 2px solid var(--gold);
+        border-radius: 10px;
+        padding: 24px 30px;
+        text-align: center;
+        max-width: 360px;
+      }
+
+      .modal h3 {
+        font-family: "Playfair Display", serif;
+        color: var(--gold);
+        margin-bottom: 8px;
+      }
+
+      .modal p {
+        color: #8a7050;
+        font-size: 0.9rem;
+        margin-bottom: 16px;
+      }
+
+      .modal-rack {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .modal-tile {
+        width: 44px;
+        height: 48px;
+        background: linear-gradient(145deg, #f5e6c8, #e0c98a);
+        color: var(--tile-text);
+        border-radius: 5px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        font-family: "Playfair Display", serif;
+        font-weight: 700;
+        font-size: 18px;
+        border: 2px solid transparent;
+        transition: all 0.15s;
+        position: relative;
+      }
+
+      .modal-tile:hover {
+        transform: translateY(-4px);
+      }
+      .modal-tile.exchange-selected {
+        border-color: var(--red-sq);
+        background: linear-gradient(145deg, #ffe0e0, #f5c8c8);
+      }
+      .modal-tile .tile-pts {
+        font-size: 7px;
+        font-weight: 400;
+        font-family: "Crimson Text", serif;
+        position: absolute;
+        bottom: 2px;
+        right: 3px;
+        opacity: 0.6;
+      }
+
+      .modal-btns {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        margin-top: 8px;
+      }
+
+      /* Score flash */
+      @keyframes scoreFlash {
+        0% {
+          transform: scale(1.5);
+          opacity: 1;
+          color: #a0ff60;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 0;
+        }
+      }
+
+      .score-flash {
+        position: fixed;
+        font-family: "Playfair Display", serif;
+        font-size: 2rem;
+        font-weight: 900;
+        pointer-events: none;
+        z-index: 200;
+        animation: scoreFlash 1.5s ease-out forwards;
+      }
+
+      /* Blank chooser */
+      .blank-chooser {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.85);
+        z-index: 600;
+        justify-content: center;
+        align-items: center;
+      }
+      .blank-chooser.show {
+        display: flex;
+      }
+
+      .blank-grid {
+        background: linear-gradient(145deg, #2a1e0a, #1a1208);
+        border: 2px solid var(--gold);
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+      }
+
+      .blank-grid h3 {
+        font-family: "Playfair Display", serif;
+        color: var(--gold);
+        margin-bottom: 12px;
+      }
+
+      .alpha-grid {
+        display: grid;
+        grid-template-columns: repeat(9, 42px);
+        gap: 5px;
+      }
+
+      .alpha-btn {
+        height: 40px;
+        background: linear-gradient(145deg, #f5e6c8, #e0c98a);
+        color: var(--tile-text);
+        border: none;
+        border-radius: 4px;
+        font-family: "Playfair Display", serif;
+        font-weight: 700;
+        font-size: 16px;
+        cursor: pointer;
+        transition: all 0.1s;
+      }
+      .alpha-btn:hover {
+        background: linear-gradient(145deg, #fff, #f5e888);
+        transform: scale(1.1);
+      }
+
+      /* Legend */
+      .legend {
+        margin-top: 8px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+      }
+
+      /* Responsive */
+      @media (max-width: 520px) {
+        .sq {
+          width: 22px;
+          height: 22px;
+          font-size: 6px;
+        }
+        .board-tile {
+          width: 19px;
+          height: 19px;
+          font-size: 9px;
+        }
+        .board-tile .tile-letter {
+          font-size: 9px;
+        }
+        .board-tile .tile-pts {
+          display: none;
+        }
+        .rack-tile {
+          width: 38px;
+          height: 42px;
+          font-size: 16px;
+        }
+        .rack-area {
+          min-width: 280px;
+        }
+        .message {
+          min-width: 280px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SCRABBLE</h1>
+    <p class="subtitle">Classic Word Game — Two Players</p>
+
+    <div class="score-panel">
+      <div class="player-card active" id="card0">
+        <div class="player-label">Player 1</div>
+        <div class="player-score" id="score0">0</div>
+        <div class="turn-badge">● Your Turn</div>
+      </div>
+      <div class="tiles-left">
+        <div class="tiles-left-num" id="bagCount">98</div>
+        <div class="tiles-left-label">In Bag</div>
+      </div>
+      <div class="player-card" id="card1">
+        <div class="player-label">Player 2</div>
+        <div class="player-score" id="score1">0</div>
+        <div class="turn-badge">● Your Turn</div>
+      </div>
+    </div>
+
+    <div class="board-wrapper">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: #8b1a1a"></div>
+        Triple Word
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: #c97a7a"></div>
+        Double Word
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: #1a4a8b"></div>
+        Triple Letter
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: #4a7abf"></div>
+        Double Letter
+      </div>
+    </div>
+
+    <div class="rack-area">
+      <div class="rack-label" id="rackLabel">Player 1's Rack</div>
+      <div class="rack" id="rack"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-submit" onclick="submitTurn()">
+        ▶ Submit Word
+      </button>
+      <button class="btn btn-recall" onclick="recallTiles()">↩ Recall</button>
+      <button class="btn btn-exchange" onclick="openExchange()">
+        ⇄ Exchange
+      </button>
+      <button class="btn btn-pass" onclick="passTurn()">⏭ Pass</button>
+    </div>
+
+    <div class="message" id="message">
+      Select a tile from your rack, then click the board to place it.
+    </div>
+
+    <!-- Exchange Modal -->
+    <div class="overlay" id="exchangeOverlay">
+      <div class="modal">
+        <h3>Exchange Tiles</h3>
+        <p>Click tiles to mark them for exchange, then confirm.</p>
+        <div class="modal-rack" id="exchangeRack"></div>
+        <div class="modal-btns">
+          <button class="btn btn-submit" onclick="confirmExchange()">
+            Confirm Exchange
+          </button>
+          <button class="btn btn-recall" onclick="closeExchange()">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blank chooser -->
+    <div class="blank-chooser" id="blankChooser">
+      <div class="blank-grid">
+        <h3>Choose a letter for your blank</h3>
+        <div class="alpha-grid" id="alphaGrid"></div>
+      </div>
+    </div>
+
+    <script>
+      // ── LARGE DICTIONARY ─────────────────────────────────────────────────────────
+      const DICTIONARY = new Set([
+        // Common short words
+        "AA",
+        "AB",
+        "AD",
+        "AE",
+        "AG",
+        "AH",
+        "AI",
+        "AL",
+        "AM",
+        "AN",
+        "AR",
+        "AS",
+        "AT",
+        "AW",
+        "AX",
+        "AY",
+        "BA",
+        "BE",
+        "BI",
+        "BO",
+        "BY",
+        "DA",
+        "DE",
+        "DO",
+        "ED",
+        "EF",
+        "EH",
+        "EL",
+        "EM",
+        "EN",
+        "ER",
+        "ES",
+        "ET",
+        "EW",
+        "EX",
+        "FA",
+        "FE",
+        "GI",
+        "GO",
+        "HA",
+        "HE",
+        "HI",
+        "HM",
+        "HO",
+        "ID",
+        "IF",
+        "IN",
+        "IS",
+        "IT",
+        "JO",
+        "KA",
+        "KI",
+        "LA",
+        "LI",
+        "LO",
+        "MA",
+        "ME",
+        "MI",
+        "MM",
+        "MO",
+        "MU",
+        "MY",
+        "NA",
+        "NE",
+        "NO",
+        "NU",
+        "OD",
+        "OE",
+        "OF",
+        "OH",
+        "OI",
+        "OM",
+        "ON",
+        "OP",
+        "OR",
+        "OS",
+        "OW",
+        "OX",
+        "OY",
+        "PA",
+        "PE",
+        "PI",
+        "QI",
+        "RE",
+        "SH",
+        "SI",
+        "SO",
+        "TA",
+        "TI",
+        "TO",
+        "UH",
+        "UM",
+        "UN",
+        "UP",
+        "UR",
+        "US",
+        "UT",
+        "WE",
+        "WO",
+        "XI",
+        "XU",
+        "YA",
+        "YE",
+        "YO",
+        "ZA",
+        "ZO",
+        // 3-letter words
+        "AAH",
+        "AAL",
+        "AAS",
+        "ABA",
+        "ABO",
+        "ABS",
+        "ABY",
+        "ACE",
+        "ACT",
+        "ADD",
+        "ADO",
+        "ADS",
+        "ADZ",
+        "AFF",
+        "AFT",
+        "AGE",
+        "AGO",
+        "AGS",
+        "AHA",
+        "AHI",
+        "AHS",
+        "AID",
+        "AIM",
+        "AIN",
+        "AIR",
+        "AIS",
+        "AIT",
+        "ALA",
+        "ALB",
+        "ALE",
+        "ALF",
+        "ALL",
+        "ALP",
+        "ALS",
+        "ALT",
+        "AMA",
+        "AMI",
+        "AMP",
+        "AMU",
+        "ANA",
+        "AND",
+        "ANE",
+        "ANI",
+        "ANT",
+        "ANY",
+        "APE",
+        "APO",
+        "APP",
+        "APT",
+        "ARB",
+        "ARC",
+        "ARE",
+        "ARF",
+        "ARK",
+        "ARM",
+        "ARS",
+        "ART",
+        "ARY",
+        "ASH",
+        "ASK",
+        "ASP",
+        "ASS",
+        "ATE",
+        "ATH",
+        "ATS",
+        "AUK",
+        "AVA",
+        "AVE",
+        "AVO",
+        "AWE",
+        "AWL",
+        "AWN",
+        "AXE",
+        "AYE",
+        "AYS",
+        "BAA",
+        "BAD",
+        "BAG",
+        "BAH",
+        "BAL",
+        "BAM",
+        "BAN",
+        "BAP",
+        "BAR",
+        "BAS",
+        "BAT",
+        "BAY",
+        "BED",
+        "BEG",
+        "BEL",
+        "BEN",
+        "BES",
+        "BET",
+        "BEY",
+        "BIB",
+        "BID",
+        "BIG",
+        "BIO",
+        "BIS",
+        "BIT",
+        "BIZ",
+        "BOA",
+        "BOB",
+        "BOD",
+        "BOG",
+        "BOO",
+        "BOP",
+        "BOT",
+        "BOW",
+        "BOX",
+        "BOY",
+        "BRA",
+        "BRO",
+        "BRR",
+        "BUB",
+        "BUD",
+        "BUG",
+        "BUM",
+        "BUN",
+        "BUR",
+        "BUS",
+        "BUT",
+        "BUY",
+        "BYE",
+        "BYS",
+        "CAB",
+        "CAD",
+        "CAM",
+        "CAN",
+        "CAP",
+        "CAR",
+        "CAT",
+        "CAW",
+        "CAY",
+        "CEE",
+        "CEL",
+        "CEP",
+        "CHI",
+        "CIS",
+        "COB",
+        "COD",
+        "COG",
+        "COL",
+        "CON",
+        "COO",
+        "COP",
+        "COR",
+        "COT",
+        "COW",
+        "COY",
+        "COZ",
+        "CRU",
+        "CUB",
+        "CUD",
+        "CUE",
+        "CUP",
+        "CUR",
+        "CUT",
+        "DAB",
+        "DAD",
+        "DAG",
+        "DAH",
+        "DAK",
+        "DAL",
+        "DAM",
+        "DAP",
+        "DAW",
+        "DAY",
+        "DEB",
+        "DEE",
+        "DEF",
+        "DEL",
+        "DEN",
+        "DEW",
+        "DEX",
+        "DIB",
+        "DID",
+        "DIE",
+        "DIG",
+        "DIM",
+        "DIN",
+        "DIP",
+        "DIS",
+        "DIT",
+        "DIV",
+        "DOC",
+        "DOE",
+        "DOG",
+        "DOL",
+        "DOM",
+        "DON",
+        "DOR",
+        "DOS",
+        "DOT",
+        "DOW",
+        "DRY",
+        "DUB",
+        "DUD",
+        "DUE",
+        "DUG",
+        "DUI",
+        "DUN",
+        "DUO",
+        "DUP",
+        "DYE",
+        "EAR",
+        "EAT",
+        "EEK",
+        "EEL",
+        "EFF",
+        "EFS",
+        "EFT",
+        "EGG",
+        "EGO",
+        "ELD",
+        "ELK",
+        "ELL",
+        "ELM",
+        "ELS",
+        "EME",
+        "EMU",
+        "END",
+        "ENG",
+        "ERA",
+        "ERE",
+        "ERG",
+        "ERN",
+        "ERR",
+        "ETA",
+        "ETH",
+        "EVE",
+        "EWE",
+        "EYE",
+        "FAB",
+        "FAD",
+        "FAG",
+        "FAN",
+        "FAR",
+        "FAT",
+        "FAX",
+        "FAY",
+        "FED",
+        "FEH",
+        "FEM",
+        "FEN",
+        "FEW",
+        "FEY",
+        "FEZ",
+        "FIB",
+        "FID",
+        "FIG",
+        "FIL",
+        "FIN",
+        "FIR",
+        "FIT",
+        "FIX",
+        "FIZ",
+        "FLU",
+        "FLY",
+        "FOB",
+        "FOE",
+        "FOG",
+        "FOR",
+        "FOP",
+        "FOX",
+        "FOY",
+        "FRO",
+        "FRY",
+        "FUB",
+        "FUD",
+        "FUN",
+        "FUR",
+        "GAB",
+        "GAG",
+        "GAL",
+        "GAM",
+        "GAP",
+        "GAR",
+        "GAS",
+        "GAT",
+        "GAY",
+        "GEL",
+        "GEM",
+        "GET",
+        "GIB",
+        "GID",
+        "GIG",
+        "GIN",
+        "GNU",
+        "GOB",
+        "GOD",
+        "GOO",
+        "GOR",
+        "GOT",
+        "GOX",
+        "GUL",
+        "GUM",
+        "GUN",
+        "GUT",
+        "GUY",
+        "HAD",
+        "HAE",
+        "HAG",
+        "HAM",
+        "HAP",
+        "HAS",
+        "HAT",
+        "HAW",
+        "HAY",
+        "HEM",
+        "HEN",
+        "HEP",
+        "HER",
+        "HEW",
+        "HEY",
+        "HID",
+        "HIM",
+        "HIP",
+        "HIS",
+        "HIT",
+        "HOB",
+        "HOD",
+        "HOG",
+        "HOP",
+        "HOT",
+        "HOW",
+        "HOY",
+        "HUB",
+        "HUE",
+        "HUG",
+        "HUM",
+        "HUP",
+        "HUT",
+        "ICE",
+        "ICK",
+        "ICY",
+        "ILL",
+        "IMP",
+        "INK",
+        "INN",
+        "ION",
+        "IRE",
+        "IRK",
+        "JAB",
+        "JAG",
+        "JAM",
+        "JAR",
+        "JAW",
+        "JAY",
+        "JEE",
+        "JET",
+        "JEU",
+        "JEW",
+        "JIB",
+        "JIG",
+        "JIN",
+        "JOB",
+        "JOE",
+        "JOG",
+        "JOT",
+        "JOW",
+        "JOY",
+        "JUG",
+        "JUN",
+        "JUS",
+        "JUT",
+        "KAB",
+        "KAE",
+        "KAS",
+        "KAT",
+        "KAY",
+        "KEF",
+        "KEG",
+        "KEN",
+        "KEP",
+        "KEX",
+        "KEY",
+        "KHI",
+        "KID",
+        "KIF",
+        "KIN",
+        "KIT",
+        "KOA",
+        "KOB",
+        "KOI",
+        "KOP",
+        "KOR",
+        "KOS",
+        "LAB",
+        "LAC",
+        "LAD",
+        "LAG",
+        "LAM",
+        "LAP",
+        "LAR",
+        "LAS",
+        "LAT",
+        "LAV",
+        "LAW",
+        "LAX",
+        "LAY",
+        "LEA",
+        "LED",
+        "LEE",
+        "LEI",
+        "LET",
+        "LEU",
+        "LEV",
+        "LEX",
+        "LIB",
+        "LID",
+        "LIN",
+        "LIP",
+        "LIS",
+        "LIT",
+        "LOG",
+        "LOO",
+        "LOP",
+        "LOT",
+        "LOW",
+        "LOX",
+        "LUD",
+        "LUG",
+        "LUM",
+        "LUV",
+        "MAD",
+        "MAE",
+        "MAG",
+        "MAN",
+        "MAP",
+        "MAR",
+        "MAS",
+        "MAT",
+        "MAW",
+        "MAX",
+        "MAY",
+        "MED",
+        "MEL",
+        "MEM",
+        "MEN",
+        "MET",
+        "MEW",
+        "MHO",
+        "MID",
+        "MIG",
+        "MIM",
+        "MIR",
+        "MIS",
+        "MIX",
+        "MOB",
+        "MOC",
+        "MOD",
+        "MOO",
+        "MOP",
+        "MOT",
+        "MOW",
+        "MUD",
+        "MUG",
+        "MUM",
+        "MUN",
+        "MUT",
+        "NAB",
+        "NAE",
+        "NAG",
+        "NAM",
+        "NAP",
+        "NAW",
+        "NAY",
+        "NEB",
+        "NET",
+        "NEW",
+        "NIB",
+        "NIL",
+        "NIM",
+        "NIP",
+        "NIT",
+        "NOB",
+        "NOD",
+        "NOG",
+        "NOM",
+        "NOR",
+        "NOT",
+        "NOW",
+        "NUB",
+        "NUN",
+        "NUT",
+        "OAF",
+        "OAK",
+        "OAR",
+        "OAT",
+        "ODD",
+        "ODE",
+        "ODS",
+        "OES",
+        "OFF",
+        "OFT",
+        "OHM",
+        "OHO",
+        "OHO",
+        "OHO",
+        "OIL",
+        "OKA",
+        "OKE",
+        "OLD",
+        "OLE",
+        "OMS",
+        "ONE",
+        "ONO",
+        "ONS",
+        "OOH",
+        "OPE",
+        "OPS",
+        "OPT",
+        "ORB",
+        "ORC",
+        "ORE",
+        "ORS",
+        "ORT",
+        "OWE",
+        "OWL",
+        "OWN",
+        "PAC",
+        "PAD",
+        "PAH",
+        "PAL",
+        "PAM",
+        "PAN",
+        "PAP",
+        "PAR",
+        "PAS",
+        "PAT",
+        "PAW",
+        "PAX",
+        "PAY",
+        "PEA",
+        "PEC",
+        "PED",
+        "PEE",
+        "PEG",
+        "PEH",
+        "PEP",
+        "PER",
+        "PEW",
+        "PHO",
+        "PIE",
+        "PIG",
+        "PIN",
+        "PIP",
+        "PIS",
+        "PIT",
+        "PIU",
+        "PIX",
+        "PLY",
+        "POD",
+        "POH",
+        "POM",
+        "POP",
+        "POT",
+        "POW",
+        "POX",
+        "PRO",
+        "PRY",
+        "PUB",
+        "PUD",
+        "PUG",
+        "PUL",
+        "PUN",
+        "PUP",
+        "PUR",
+        "PUS",
+        "PUT",
+        "RAG",
+        "RAH",
+        "RAJ",
+        "RAM",
+        "RAN",
+        "RAP",
+        "RAS",
+        "RAT",
+        "RAW",
+        "RAX",
+        "RAY",
+        "REB",
+        "REC",
+        "REE",
+        "REF",
+        "REI",
+        "REM",
+        "REN",
+        "REP",
+        "RES",
+        "RET",
+        "REV",
+        "REX",
+        "RHO",
+        "RIB",
+        "RID",
+        "RIG",
+        "RIM",
+        "RIP",
+        "ROB",
+        "ROC",
+        "ROD",
+        "ROE",
+        "ROM",
+        "ROT",
+        "ROW",
+        "RUB",
+        "RUG",
+        "RUM",
+        "RUN",
+        "RUT",
+        "RYA",
+        "RYE",
+        "SAC",
+        "SAD",
+        "SAG",
+        "SAL",
+        "SAP",
+        "SAT",
+        "SAW",
+        "SAX",
+        "SAY",
+        "SEA",
+        "SEC",
+        "SEE",
+        "SEG",
+        "SEI",
+        "SEN",
+        "SET",
+        "SEW",
+        "SHA",
+        "SHE",
+        "SHH",
+        "SHY",
+        "SIP",
+        "SIR",
+        "SIS",
+        "SIT",
+        "SIX",
+        "SKA",
+        "SKI",
+        "SKY",
+        "SLY",
+        "SOB",
+        "SOD",
+        "SOL",
+        "SON",
+        "SOP",
+        "SOT",
+        "SOW",
+        "SOX",
+        "SOY",
+        "SPA",
+        "SPY",
+        "STY",
+        "SUB",
+        "SUM",
+        "SUN",
+        "SUP",
+        "SYN",
+        "TAB",
+        "TAD",
+        "TAE",
+        "TAG",
+        "TAO",
+        "TAP",
+        "TAR",
+        "TAS",
+        "TAT",
+        "TAU",
+        "TAV",
+        "TAW",
+        "TAX",
+        "TEA",
+        "TED",
+        "TEF",
+        "TEG",
+        "TEN",
+        "THE",
+        "THO",
+        "THY",
+        "TIC",
+        "TIL",
+        "TIN",
+        "TIP",
+        "TIS",
+        "TOD",
+        "TOE",
+        "TOG",
+        "TOM",
+        "TON",
+        "TOO",
+        "TOP",
+        "TOR",
+        "TOT",
+        "TOW",
+        "TOY",
+        "TUB",
+        "TUG",
+        "TUN",
+        "TUP",
+        "TUT",
+        "TWA",
+        "TWO",
+        "UDO",
+        "UGH",
+        "UKE",
+        "ULU",
+        "UMP",
+        "UNS",
+        "UPO",
+        "URD",
+        "URN",
+        "URP",
+        "USE",
+        "UTE",
+        "VAR",
+        "VAS",
+        "VAT",
+        "VAV",
+        "VAW",
+        "VEE",
+        "VET",
+        "VIA",
+        "VIE",
+        "VIG",
+        "VIM",
+        "VIS",
+        "VOW",
+        "WAB",
+        "WAD",
+        "WAE",
+        "WAG",
+        "WAN",
+        "WAP",
+        "WAR",
+        "WAS",
+        "WAW",
+        "WAX",
+        "WAY",
+        "WEB",
+        "WED",
+        "WEE",
+        "WEN",
+        "WET",
+        "WHO",
+        "WHY",
+        "WIG",
+        "WIN",
+        "WIS",
+        "WIT",
+        "WIZ",
+        "WOE",
+        "WOG",
+        "WOK",
+        "WON",
+        "WOO",
+        "WOP",
+        "WOS",
+        "WOW",
+        "YAG",
+        "YAH",
+        "YAK",
+        "YAM",
+        "YAP",
+        "YAR",
+        "YAW",
+        "YEA",
+        "YEN",
+        "YEP",
+        "YES",
+        "YEW",
+        "YID",
+        "YIN",
+        "YIP",
+        "YOB",
+        "YOD",
+        "YOM",
+        "YON",
+        "YOU",
+        "YOW",
+        "YUK",
+        "YUM",
+        "YUP",
+        "ZAG",
+        "ZAP",
+        "ZAX",
+        "ZED",
+        "ZEE",
+        "ZEK",
+        "ZEN",
+        "ZEP",
+        "ZIG",
+        "ZIT",
+        "ZOA",
+        "ZOO",
+        // Common 4-letter words
+        "ABLE",
+        "ABLY",
+        "ACED",
+        "ACES",
+        "ACRE",
+        "ACTS",
+        "ADDS",
+        "AEON",
+        "AFAR",
+        "AGED",
+        "AGES",
+        "AIDE",
+        "AIDS",
+        "AIMS",
+        "AIRS",
+        "AIRY",
+        "AJAR",
+        "AKIN",
+        "ALAS",
+        "ALOE",
+        "ALSO",
+        "ALTO",
+        "ALUM",
+        "AMOK",
+        "AMPS",
+        "ANAL",
+        "ANEW",
+        "ANON",
+        "ANTE",
+        "ANTI",
+        "ANTS",
+        "APEX",
+        "AQUA",
+        "ARCH",
+        "AREA",
+        "ARIA",
+        "ARID",
+        "ARMY",
+        "ARTS",
+        "ARTY",
+        "ASHY",
+        "ATOM",
+        "ATOP",
+        "AUNT",
+        "AUTO",
+        "AVID",
+        "AWAY",
+        "AWED",
+        "AWES",
+        "AWKS",
+        "AWRY",
+        "AXLE",
+        "AXON",
+        "BABE",
+        "BABY",
+        "BACK",
+        "BADE",
+        "BAGS",
+        "BAIL",
+        "BAIT",
+        "BAKE",
+        "BALD",
+        "BALE",
+        "BALL",
+        "BALM",
+        "BAND",
+        "BANE",
+        "BANG",
+        "BANK",
+        "BARE",
+        "BARK",
+        "BARN",
+        "BASE",
+        "BASH",
+        "BASK",
+        "BATH",
+        "BATS",
+        "BEAD",
+        "BEAK",
+        "BEAM",
+        "BEAN",
+        "BEAR",
+        "BEAT",
+        "BECK",
+        "BEEF",
+        "BEEN",
+        "BEER",
+        "BEES",
+        "BEET",
+        "BELL",
+        "BELT",
+        "BEND",
+        "BENT",
+        "BEST",
+        "BETA",
+        "BIKE",
+        "BILE",
+        "BILL",
+        "BIND",
+        "BIRD",
+        "BITE",
+        "BITS",
+        "BLAH",
+        "BLEW",
+        "BLOB",
+        "BLOT",
+        "BLOW",
+        "BLUE",
+        "BLUNDER",
+        "BLUR",
+        "BOAR",
+        "BOAT",
+        "BODY",
+        "BOLD",
+        "BOLT",
+        "BONE",
+        "BOOK",
+        "BOOM",
+        "BOOT",
+        "BORE",
+        "BORN",
+        "BOSS",
+        "BOTH",
+        "BOUGH",
+        "BOWL",
+        "BRAG",
+        "BRAN",
+        "BRAT",
+        "BRED",
+        "BRIM",
+        "BROW",
+        "BROW",
+        "BUFF",
+        "BULK",
+        "BULL",
+        "BUNK",
+        "BUOY",
+        "BURN",
+        "BURP",
+        "BURY",
+        "BUST",
+        "BUSY",
+        "BYTE",
+        "CAFE",
+        "CAGE",
+        "CAKE",
+        "CALL",
+        "CALM",
+        "CAME",
+        "CAMP",
+        "CANE",
+        "CARE",
+        "CART",
+        "CASE",
+        "CASH",
+        "CAST",
+        "CAVE",
+        "CELL",
+        "CHAT",
+        "CHEW",
+        "CHIP",
+        "CHOP",
+        "CITY",
+        "CLAM",
+        "CLAP",
+        "CLAW",
+        "CLAY",
+        "CLIP",
+        "CLOD",
+        "CLOP",
+        "CLUB",
+        "CLUE",
+        "COAL",
+        "COAT",
+        "COCA",
+        "COCK",
+        "CODE",
+        "COIL",
+        "COIN",
+        "COLD",
+        "COLT",
+        "COME",
+        "CONE",
+        "COOK",
+        "COOL",
+        "COPE",
+        "COPY",
+        "CORD",
+        "CORE",
+        "CORK",
+        "CORN",
+        "COST",
+        "COZY",
+        "CRAM",
+        "CRAP",
+        "CROP",
+        "CROW",
+        "CUBE",
+        "CUFF",
+        "CULT",
+        "CURB",
+        "CURE",
+        "CURL",
+        "CUTE",
+        "DALE",
+        "DAME",
+        "DARE",
+        "DARK",
+        "DASH",
+        "DATA",
+        "DATE",
+        "DAWN",
+        "DAYS",
+        "DEAD",
+        "DEAL",
+        "DEAR",
+        "DECK",
+        "DEED",
+        "DEEP",
+        "DEER",
+        "DEFT",
+        "DENT",
+        "DEW",
+        "DICE",
+        "DIED",
+        "DIET",
+        "DIGS",
+        "DILL",
+        "DIME",
+        "DINE",
+        "DING",
+        "DINK",
+        "DIPS",
+        "DIRE",
+        "DISK",
+        "DOME",
+        "DONE",
+        "DORK",
+        "DOSE",
+        "DOTE",
+        "DOUR",
+        "DOVE",
+        "DOWN",
+        "DOZE",
+        "DRAB",
+        "DRAG",
+        "DRAW",
+        "DREW",
+        "DRIP",
+        "DROP",
+        "DRUM",
+        "DRYER",
+        "DUCK",
+        "DULL",
+        "DUMP",
+        "DUNE",
+        "DUPE",
+        "DUSK",
+        "DUST",
+        "DUTY",
+        "EACH",
+        "EARN",
+        "EASE",
+        "EAST",
+        "EASY",
+        "EDGY",
+        "ELSE",
+        "EMIT",
+        "ENVY",
+        "EPIC",
+        "EVEN",
+        "EVER",
+        "EVIL",
+        "EXAM",
+        "EXPO",
+        "FACE",
+        "FACT",
+        "FADE",
+        "FAIL",
+        "FAIR",
+        "FAKE",
+        "FALL",
+        "FAME",
+        "FARE",
+        "FARM",
+        "FAST",
+        "FATE",
+        "FAWN",
+        "FAZE",
+        "FEAT",
+        "FEED",
+        "FEEL",
+        "FEET",
+        "FELL",
+        "FELT",
+        "FEND",
+        "FERN",
+        "FEUD",
+        "FIAT",
+        "FIFE",
+        "FILL",
+        "FILM",
+        "FIND",
+        "FINE",
+        "FIRE",
+        "FIRM",
+        "FISH",
+        "FIST",
+        "FLAG",
+        "FLAN",
+        "FLAP",
+        "FLAT",
+        "FLAW",
+        "FLEA",
+        "FLED",
+        "FLEW",
+        "FLEX",
+        "FLIP",
+        "FLIT",
+        "FLOG",
+        "FLOW",
+        "FOAM",
+        "FOLD",
+        "FOLK",
+        "FOND",
+        "FONT",
+        "FOOL",
+        "FOOT",
+        "FORD",
+        "FORE",
+        "FORK",
+        "FORM",
+        "FORT",
+        "FOUL",
+        "FOUR",
+        "FOWL",
+        "FRAY",
+        "FREE",
+        "FRET",
+        "FROG",
+        "FROM",
+        "FUEL",
+        "FULL",
+        "FUME",
+        "FUND",
+        "FUSE",
+        "FUZZ",
+        "GALE",
+        "GALL",
+        "GAME",
+        "GAPE",
+        "GARB",
+        "GATE",
+        "GAVE",
+        "GAZE",
+        "GEAR",
+        "GERM",
+        "GIBE",
+        "GILD",
+        "GILL",
+        "GIST",
+        "GLAD",
+        "GLEE",
+        "GLEN",
+        "GLIB",
+        "GLOB",
+        "GLOW",
+        "GLUE",
+        "GLUM",
+        "GLUT",
+        "GNAW",
+        "GOAL",
+        "GOAT",
+        "GOLF",
+        "GOOD",
+        "GORE",
+        "GOWN",
+        "GRAB",
+        "GUST",
+        "GUTS",
+        "GUTTER",
+        "HACK",
+        "HAIL",
+        "HAIR",
+        "HALF",
+        "HALL",
+        "HALT",
+        "HANK",
+        "HARD",
+        "HARM",
+        "HARP",
+        "HASH",
+        "HATE",
+        "HAUL",
+        "HAVE",
+        "HAWK",
+        "HAZY",
+        "HEAD",
+        "HEAL",
+        "HEAP",
+        "HEAR",
+        "HEAT",
+        "HEEL",
+        "HEED",
+        "HELD",
+        "HELM",
+        "HEMP",
+        "HERB",
+        "HERE",
+        "HICK",
+        "HIDE",
+        "HIGH",
+        "HIKE",
+        "HILL",
+        "HINT",
+        "HIRE",
+        "HIVE",
+        "HOAX",
+        "HOLE",
+        "HOLY",
+        "HOME",
+        "HOOD",
+        "HOOK",
+        "HOPE",
+        "HORN",
+        "HOSE",
+        "HOST",
+        "HOUR",
+        "HOWL",
+        "HUFF",
+        "HULL",
+        "HUMP",
+        "HUNT",
+        "HURT",
+        "HUSH",
+        "HYMN",
+        "IBIS",
+        "ICON",
+        "IDEA",
+        "IDLE",
+        "INCH",
+        "IRON",
+        "JADE",
+        "JAIL",
+        "JAPE",
+        "JERK",
+        "JEST",
+        "JIBE",
+        "JILT",
+        "JIVE",
+        "JOIN",
+        "JOKE",
+        "JOLT",
+        "JUNK",
+        "JURY",
+        "JUST",
+        "KEEN",
+        "KEEP",
+        "KELP",
+        "KEPT",
+        "KILL",
+        "KIND",
+        "KING",
+        "KISS",
+        "KITE",
+        "KNIT",
+        "KNOB",
+        "KNOT",
+        "KNOW",
+        "LACE",
+        "LACK",
+        "LAME",
+        "LAND",
+        "LANE",
+        "LARK",
+        "LASH",
+        "LAST",
+        "LATE",
+        "LAWN",
+        "LEAD",
+        "LEAF",
+        "LEAK",
+        "LEAN",
+        "LEAP",
+        "LEND",
+        "LENS",
+        "LIAR",
+        "LICK",
+        "LIMP",
+        "LINE",
+        "LINK",
+        "LION",
+        "LIST",
+        "LIVE",
+        "LOAD",
+        "LOAM",
+        "LOAN",
+        "LOCK",
+        "LOFT",
+        "LORE",
+        "LORN",
+        "LOUT",
+        "LOVE",
+        "LUCK",
+        "LULL",
+        "LURE",
+        "LURK",
+        "LUST",
+        "LUTE",
+        "LUXE",
+        "MACE",
+        "MADE",
+        "MAIL",
+        "MAIN",
+        "MAKE",
+        "MALE",
+        "MANE",
+        "MANY",
+        "MARE",
+        "MASK",
+        "MAST",
+        "MATE",
+        "MAZE",
+        "MEAD",
+        "MEAL",
+        "MEAN",
+        "MEAT",
+        "MEND",
+        "MERE",
+        "MESS",
+        "MILD",
+        "MILE",
+        "MILK",
+        "MILL",
+        "MIME",
+        "MIND",
+        "MINE",
+        "MINT",
+        "MIRE",
+        "MISS",
+        "MIST",
+        "MODE",
+        "MOLE",
+        "MOLT",
+        "MOON",
+        "MOOT",
+        "MOPE",
+        "MORE",
+        "MORN",
+        "MOSS",
+        "MOST",
+        "MOTH",
+        "MOTE",
+        "MUCK",
+        "MUTT",
+        "NAIL",
+        "NAME",
+        "NAPE",
+        "NARK",
+        "NAVE",
+        "NEED",
+        "NEST",
+        "NEWS",
+        "NEXT",
+        "NICE",
+        "NICK",
+        "NINE",
+        "NODE",
+        "NOEL",
+        "NOPE",
+        "NORM",
+        "NOSE",
+        "NOTE",
+        "NUDE",
+        "NULL",
+        "NUMB",
+        "OAFS",
+        "OBOE",
+        "ODDS",
+        "OFFS",
+        "OGLE",
+        "OKAY",
+        "OMEN",
+        "ONCE",
+        "ONLY",
+        "OPEN",
+        "OPUS",
+        "ORAL",
+        "ORCA",
+        "OVEN",
+        "OVER",
+        "OWED",
+        "PACE",
+        "PACK",
+        "PAGE",
+        "PAID",
+        "PAIN",
+        "PAIR",
+        "PALE",
+        "PALM",
+        "PANE",
+        "PARK",
+        "PART",
+        "PASS",
+        "PAST",
+        "PATH",
+        "PAVE",
+        "PAWL",
+        "PEAK",
+        "PEEL",
+        "PERM",
+        "PEST",
+        "PICK",
+        "PILE",
+        "PILL",
+        "PINE",
+        "PING",
+        "PINK",
+        "PLAN",
+        "PLAY",
+        "PLEA",
+        "PLOW",
+        "PLUS",
+        "POEM",
+        "POET",
+        "POKE",
+        "POLE",
+        "POLL",
+        "POND",
+        "PONY",
+        "POOL",
+        "PORE",
+        "PORK",
+        "PORT",
+        "POSE",
+        "POUT",
+        "PREY",
+        "PRIG",
+        "PRIM",
+        "PROD",
+        "PROP",
+        "PRUDE",
+        "PULL",
+        "PUMP",
+        "PUNG",
+        "PUNT",
+        "PURE",
+        "PUSH",
+        "QUAY",
+        "QUIP",
+        "RACE",
+        "RACK",
+        "RAFT",
+        "RAGE",
+        "RAID",
+        "RAIL",
+        "RAIN",
+        "RAKE",
+        "RAMP",
+        "RANG",
+        "RANK",
+        "RANT",
+        "RASH",
+        "RATE",
+        "RAVE",
+        "READ",
+        "REAL",
+        "REAP",
+        "REAM",
+        "REIN",
+        "REST",
+        "RIFE",
+        "RIFT",
+        "RILE",
+        "RIND",
+        "RING",
+        "RISK",
+        "RITE",
+        "ROAD",
+        "ROAM",
+        "ROAR",
+        "ROBE",
+        "ROCK",
+        "RODE",
+        "ROLE",
+        "ROLL",
+        "ROOF",
+        "ROOM",
+        "ROOT",
+        "ROPE",
+        "ROSE",
+        "RUDE",
+        "RUIN",
+        "RULE",
+        "RUSE",
+        "RUSH",
+        "RUST",
+        "SAFE",
+        "SAGE",
+        "SAIL",
+        "SAKE",
+        "SALE",
+        "SALT",
+        "SAME",
+        "SAND",
+        "SANG",
+        "SANE",
+        "SANK",
+        "SEAR",
+        "SEAT",
+        "SEEN",
+        "SEEP",
+        "SELF",
+        "SELL",
+        "SEMI",
+        "SENT",
+        "SHED",
+        "SHIN",
+        "SHOP",
+        "SHOT",
+        "SHOW",
+        "SHUN",
+        "SHUT",
+        "SICK",
+        "SIDE",
+        "SIFT",
+        "SILL",
+        "SILT",
+        "SING",
+        "SINK",
+        "SIZE",
+        "SKIP",
+        "SLAB",
+        "SLAP",
+        "SLIM",
+        "SLIP",
+        "SLOT",
+        "SLOW",
+        "SLUG",
+        "SNAG",
+        "SNAP",
+        "SNIP",
+        "SNOW",
+        "SOAK",
+        "SOAP",
+        "SOAR",
+        "SOCK",
+        "SOFT",
+        "SOIL",
+        "SOLE",
+        "SOLO",
+        "SOME",
+        "SONG",
+        "SOON",
+        "SORE",
+        "SORT",
+        "SOUL",
+        "SOUP",
+        "SOUR",
+        "SPAN",
+        "SPIN",
+        "SPIT",
+        "SPOT",
+        "STAB",
+        "STAG",
+        "STAM",
+        "STAR",
+        "STAY",
+        "STEM",
+        "STEP",
+        "STEW",
+        "STIR",
+        "STOP",
+        "STUB",
+        "SUCH",
+        "SUET",
+        "SUIT",
+        "SULK",
+        "SWAM",
+        "SWAP",
+        "SWAT",
+        "SWAY",
+        "SWUM",
+        "TAIL",
+        "TALE",
+        "TALK",
+        "TALL",
+        "TAME",
+        "TANK",
+        "TAPE",
+        "TASK",
+        "TEAM",
+        "TEAR",
+        "TEEM",
+        "TELL",
+        "TEND",
+        "TENT",
+        "TERM",
+        "TEST",
+        "THAN",
+        "THAT",
+        "THEM",
+        "THEN",
+        "THEY",
+        "THIN",
+        "THIS",
+        "TICK",
+        "TIDE",
+        "TILL",
+        "TIME",
+        "TIRE",
+        "TOAD",
+        "TOLL",
+        "TOME",
+        "TONG",
+        "TORE",
+        "TORN",
+        "TORT",
+        "TOSS",
+        "TOUR",
+        "TOWN",
+        "TRAP",
+        "TREE",
+        "TREK",
+        "TRIM",
+        "TRIP",
+        "TROD",
+        "TROT",
+        "TRUE",
+        "TUCK",
+        "TUFT",
+        "TUNE",
+        "TURF",
+        "TUSK",
+        "TWIG",
+        "TWIN",
+        "TYPE",
+        "UGLY",
+        "UNDO",
+        "UNIT",
+        "UNTO",
+        "UPON",
+        "USED",
+        "USER",
+        "VALE",
+        "VANE",
+        "VARY",
+        "VEIL",
+        "VEIN",
+        "VERB",
+        "VEST",
+        "VETO",
+        "VIBE",
+        "VIEW",
+        "VINE",
+        "VOID",
+        "VOLT",
+        "VOTE",
+        "WADE",
+        "WAIL",
+        "WAIT",
+        "WAKE",
+        "WALE",
+        "WALK",
+        "WALL",
+        "WAND",
+        "WANE",
+        "WARD",
+        "WARE",
+        "WARM",
+        "WART",
+        "WARY",
+        "WAVE",
+        "WEAK",
+        "WEAL",
+        "WEAR",
+        "WEED",
+        "WEEP",
+        "WELD",
+        "WELL",
+        "WENT",
+        "WERE",
+        "WEST",
+        "WHIM",
+        "WHIP",
+        "WHIT",
+        "WHOM",
+        "WILE",
+        "WILL",
+        "WILT",
+        "WIND",
+        "WINE",
+        "WING",
+        "WINK",
+        "WISE",
+        "WISH",
+        "WITH",
+        "WOKE",
+        "WOLF",
+        "WOMB",
+        "WORD",
+        "WORE",
+        "WORN",
+        "WOVE",
+        "WRAP",
+        "WRIT",
+        "YANK",
+        "YARN",
+        "YAWN",
+        "YEAR",
+        "YELL",
+        "YOKE",
+        "YORE",
+        "YOUR",
+        "ZANY",
+        "ZEAL",
+        "ZERO",
+        "ZEST",
+        "ZINC",
+        "ZONE",
+        "ZOOM",
+        // 5+ letter words
+        "ABBOT",
+        "ABHOR",
+        "ABIDE",
+        "ABJECT",
+        "ABODE",
+        "ABOUT",
+        "ABOVE",
+        "ABRUPT",
+        "ABIDE",
+        "ACHED",
+        "ACORN",
+        "ACRES",
+        "ACTED",
+        "ACUTE",
+        "ADAGE",
+        "ADAPT",
+        "ADDED",
+        "ADEPT",
+        "ADMIT",
+        "ADOBE",
+        "ADORE",
+        "ADULT",
+        "AGILE",
+        "AGLOW",
+        "AGREE",
+        "AHEAD",
+        "AIDED",
+        "AIMED",
+        "AIRED",
+        "AISLE",
+        "ALOOF",
+        "ALTHO",
+        "ANGEL",
+        "ANGER",
+        "ANGRY",
+        "ANIME",
+        "ANKLE",
+        "ANNEX",
+        "ANNOY",
+        "ANTIC",
+        "APART",
+        "APISH",
+        "APPLE",
+        "APPLY",
+        "APTLY",
+        "ARGUE",
+        "ARISE",
+        "ARMOR",
+        "AROMA",
+        "AROSE",
+        "ARSON",
+        "ASHEN",
+        "ASIDE",
+        "ASKED",
+        "ASPEN",
+        "ASTIR",
+        "ATONE",
+        "ATTIC",
+        "AUDIT",
+        "AVOID",
+        "AWAKE",
+        "AWARE",
+        "AWFUL",
+        "AWOKE",
+        "BABEL",
+        "BADGE",
+        "BADLY",
+        "BAKED",
+        "BAKER",
+        "BALLOT",
+        "BLAND",
+        "BLANK",
+        "BLAST",
+        "BLAZE",
+        "BLEED",
+        "BLEND",
+        "BLESS",
+        "BLIND",
+        "BLOCK",
+        "BLOOD",
+        "BLOOM",
+        "BLOWN",
+        "BLUNT",
+        "BOARD",
+        "BONUS",
+        "BOOST",
+        "BOOTH",
+        "BORED",
+        "BOUND",
+        "BRACE",
+        "BRAID",
+        "BRAKE",
+        "BRAVE",
+        "BREED",
+        "BRING",
+        "BROKE",
+        "BROOD",
+        "BROOK",
+        "BROWN",
+        "BRUSH",
+        "BUDDY",
+        "BUILD",
+        "BUILT",
+        "BULGE",
+        "BUMPY",
+        "BUNCH",
+        "BURST",
+        "BUYER",
+        "CABIN",
+        "CAMEL",
+        "CANDY",
+        "CARGO",
+        "CAROL",
+        "CARRY",
+        "CARVE",
+        "CATCH",
+        "CAUSE",
+        "CEDAR",
+        "CHAIN",
+        "CHAIR",
+        "CHALK",
+        "CHAOS",
+        "CHART",
+        "CHASE",
+        "CHEAP",
+        "CHEAT",
+        "CHECK",
+        "CHEEK",
+        "CHEER",
+        "CHESS",
+        "CHEST",
+        "CHIEF",
+        "CHILD",
+        "CHIMP",
+        "CHOIR",
+        "CHORE",
+        "CIVIC",
+        "CIVIL",
+        "CLAIM",
+        "CLAMP",
+        "CLASH",
+        "CLASS",
+        "CLEAN",
+        "CLEAR",
+        "CLERK",
+        "CLICK",
+        "CLIFF",
+        "CLIMB",
+        "CLING",
+        "CLOCK",
+        "CLONE",
+        "CLOSE",
+        "CLOTH",
+        "CLOUD",
+        "CLOWN",
+        "COACH",
+        "COAST",
+        "COBWEB",
+        "COMET",
+        "COMIC",
+        "COMMA",
+        "COMET",
+        "COULD",
+        "COUNT",
+        "COVER",
+        "COVET",
+        "CRACK",
+        "CRANE",
+        "CRAWL",
+        "CRAZY",
+        "CRISP",
+        "CROSS",
+        "CROWD",
+        "CROWN",
+        "CRUDE",
+        "CRUSH",
+        "CRUST",
+        "CRYPT",
+        "CURLY",
+        "CYCLE",
+        "DANCE",
+        "DANDY",
+        "DEALT",
+        "DECAY",
+        "DEPTH",
+        "DIRTY",
+        "DOING",
+        "DONOR",
+        "DOUBT",
+        "DOUGH",
+        "DRAFT",
+        "DRAIN",
+        "DRAMA",
+        "DRANK",
+        "DRAPE",
+        "DREAM",
+        "DRESS",
+        "DRIED",
+        "DRINK",
+        "DRIVE",
+        "DROVE",
+        "DROWN",
+        "DRUPE",
+        "DRYER",
+        "DUNES",
+        "EAGER",
+        "EAGLE",
+        "EARLY",
+        "EARTH",
+        "EIGHT",
+        "ELECT",
+        "ELEVEN",
+        "ELITE",
+        "EMPTY",
+        "ENDED",
+        "ENEMY",
+        "ENJOY",
+        "ENTER",
+        "ENTRY",
+        "EQUIP",
+        "ESSAY",
+        "EVENT",
+        "EVERY",
+        "EXACT",
+        "EXIST",
+        "EXPEL",
+        "EXTRA",
+        "FABLE",
+        "FACET",
+        "FAINT",
+        "FAIRY",
+        "FAITH",
+        "FANCY",
+        "FATAL",
+        "FEAST",
+        "FENCE",
+        "FEWER",
+        "FIEND",
+        "FIFTH",
+        "FIFTY",
+        "FINAL",
+        "FIRST",
+        "FIXED",
+        "FJORD",
+        "FLAME",
+        "FLANK",
+        "FLARE",
+        "FLASK",
+        "FLAUNT",
+        "FLESH",
+        "FLOCK",
+        "FLOOD",
+        "FLOOR",
+        "FLOUR",
+        "FLUFF",
+        "FLUTE",
+        "FOCUS",
+        "FORCE",
+        "FORGE",
+        "FORTH",
+        "FORUM",
+        "FOUND",
+        "FRAME",
+        "FRANK",
+        "FRAUD",
+        "FRONT",
+        "FROST",
+        "FROTH",
+        "FRUIT",
+        "FULLY",
+        "FUNKY",
+        "FUNNY",
+        "FUZZY",
+        "GAUGE",
+        "GHOST",
+        "GIVEN",
+        "GIVER",
+        "GLAND",
+        "GLARE",
+        "GLASS",
+        "GLEAM",
+        "GLOBE",
+        "GLOOM",
+        "GLORY",
+        "GLOVE",
+        "GRACE",
+        "GRADE",
+        "GRAIN",
+        "GRAND",
+        "GRANT",
+        "GRASP",
+        "GRASS",
+        "GRAVE",
+        "GRAZE",
+        "GREED",
+        "GREET",
+        "GRIEF",
+        "GRIND",
+        "GROAN",
+        "GROIN",
+        "GROSS",
+        "GROUP",
+        "GROVE",
+        "GRUEL",
+        "GRUFF",
+        "GUARD",
+        "GUESS",
+        "GUEST",
+        "GUIDE",
+        "GUILD",
+        "GUILE",
+        "GUISE",
+        "GULLY",
+        "HABIT",
+        "HAPPY",
+        "HARSH",
+        "HASTY",
+        "HAVEN",
+        "HEART",
+        "HEAVY",
+        "HERBS",
+        "HIPPO",
+        "HORDE",
+        "HONOR",
+        "HORSE",
+        "HOTEL",
+        "HOUSE",
+        "HUMAN",
+        "HUMID",
+        "HUMOR",
+        "HURRY",
+        "IGLOO",
+        "IMAGE",
+        "IMPLY",
+        "INDEX",
+        "INNER",
+        "INPUT",
+        "IRONY",
+        "IVORY",
+        "JUDGE",
+        "JUICE",
+        "JUICY",
+        "JUMBO",
+        "KNEEL",
+        "KNIFE",
+        "KNOCK",
+        "KNOWN",
+        "LABOR",
+        "LANCE",
+        "LARGE",
+        "LASER",
+        "LATCH",
+        "LATER",
+        "LAUGH",
+        "LAYER",
+        "LEAFY",
+        "LEARN",
+        "LEAVE",
+        "LEDGE",
+        "LEGAL",
+        "LEGIT",
+        "LEMON",
+        "LEVEL",
+        "LIGHT",
+        "LIMIT",
+        "LIVELY",
+        "LOCAL",
+        "LODGE",
+        "LOGIC",
+        "LOOSENESS",
+        "LUCID",
+        "LUNAR",
+        "LURCH",
+        "LUSTY",
+        "LYRIC",
+        "MAGIC",
+        "MAJOR",
+        "MAKER",
+        "MAMBO",
+        "MANOR",
+        "MARCH",
+        "MARBLE",
+        "MARSH",
+        "MATCH",
+        "MAYOR",
+        "MERIT",
+        "MERRY",
+        "METAL",
+        "MIGHT",
+        "MINOR",
+        "MINUS",
+        "MIXED",
+        "MODEL",
+        "MONEY",
+        "MONTH",
+        "MORAL",
+        "MORPH",
+        "MOUND",
+        "MOUNT",
+        "MOURN",
+        "MOUSE",
+        "MOUTH",
+        "MOVER",
+        "MUCKY",
+        "MUDDY",
+        "MURKY",
+        "MUSIC",
+        "MUSTY",
+        "MYTHY",
+        "NAIVE",
+        "NASTY",
+        "NATURE",
+        "NAVAL",
+        "NORTH",
+        "NOVEL",
+        "NUDGE",
+        "NURSE",
+        "NYMPH",
+        "OCEAN",
+        "OFFER",
+        "OFTEN",
+        "ORDER",
+        "OTHER",
+        "OUTER",
+        "OUTDO",
+        "OVOID",
+        "OZONE",
+        "OCEAN",
+        "OCEAN",
+        "OCEAN",
+        "PAINT",
+        "PANDA",
+        "PANIC",
+        "PANSY",
+        "PARTY",
+        "PASTA",
+        "PATCH",
+        "PAUSE",
+        "PEACE",
+        "PEACH",
+        "PENAL",
+        "PENNY",
+        "PETAL",
+        "PETTY",
+        "PHASE",
+        "PHOTO",
+        "PIANO",
+        "PIECE",
+        "PILOT",
+        "PINCH",
+        "PITCH",
+        "PIXEL",
+        "PIZZA",
+        "PLACE",
+        "PLAID",
+        "PLANK",
+        "PLANT",
+        "PLATE",
+        "PLAZA",
+        "PLEAD",
+        "PLEAT",
+        "PLUMB",
+        "PLUME",
+        "PLUMP",
+        "PLUNK",
+        "POINT",
+        "POLKA",
+        "POPPY",
+        "PORCH",
+        "POWER",
+        "PRESS",
+        "PRICE",
+        "PRIDE",
+        "PRIME",
+        "PRIOR",
+        "PRIZE",
+        "PROBE",
+        "PROOF",
+        "PROSE",
+        "PROUD",
+        "PROVE",
+        "PROXY",
+        "PRUNE",
+        "PSALM",
+        "PUDGY",
+        "PULSE",
+        "PUNCH",
+        "PURSE",
+        "PUSHY",
+        "PUTTY",
+        "PYGMY",
+        "QUALM",
+        "QUERY",
+        "QUEST",
+        "QUEUE",
+        "QUICK",
+        "QUIET",
+        "QUOTA",
+        "QUOTE",
+        "RADAR",
+        "RADIO",
+        "RAINY",
+        "RALLY",
+        "RAPID",
+        "RANCH",
+        "RANGE",
+        "RAWLY",
+        "REACH",
+        "READY",
+        "REALM",
+        "REBEL",
+        "RELAX",
+        "RENEW",
+        "REPEL",
+        "REPLY",
+        "REPAY",
+        "RIGID",
+        "RINSE",
+        "RISEN",
+        "RISKY",
+        "RIVAL",
+        "RIVER",
+        "ROCKY",
+        "ROUGE",
+        "ROUGH",
+        "ROUND",
+        "ROUSE",
+        "ROUTE",
+        "ROWDY",
+        "ROYAL",
+        "RUGBY",
+        "RULER",
+        "RUMOR",
+        "RUSTY",
+        "RIVET",
+        "SADLY",
+        "SAINT",
+        "SALAD",
+        "SAUCE",
+        "SAVOR",
+        "SCALE",
+        "SCANT",
+        "SCARE",
+        "SCARF",
+        "SCENE",
+        "SCENT",
+        "SCOUT",
+        "SEIZE",
+        "SERVE",
+        "SEVEN",
+        "SHAKY",
+        "SHAME",
+        "SHAPE",
+        "SHARE",
+        "SHARP",
+        "SHEEN",
+        "SHELF",
+        "SHELL",
+        "SHIFT",
+        "SHIRT",
+        "SHORE",
+        "SHORT",
+        "SHOUT",
+        "SHOVE",
+        "SIGHT",
+        "SILKY",
+        "SILLY",
+        "SINCE",
+        "SIXTY",
+        "SKATE",
+        "SKILL",
+        "SKULL",
+        "SLANT",
+        "SLAVE",
+        "SLICE",
+        "SLIDE",
+        "SMILE",
+        "SMOCK",
+        "SMOKE",
+        "SNEEZE",
+        "SNIDE",
+        "SOLVE",
+        "SOUTH",
+        "SPARE",
+        "SPARK",
+        "SPEAK",
+        "SPEAR",
+        "SPELL",
+        "SPEND",
+        "SPICE",
+        "SPICY",
+        "SPIKE",
+        "SPILL",
+        "SPINE",
+        "SPIRE",
+        "SPITE",
+        "STAGE",
+        "STAIN",
+        "STALE",
+        "STAND",
+        "STARE",
+        "STATE",
+        "STAVE",
+        "STEEL",
+        "STEEP",
+        "STEER",
+        "STERN",
+        "STICK",
+        "STILL",
+        "STING",
+        "STOCK",
+        "STONE",
+        "STORM",
+        "STOUT",
+        "STRAP",
+        "STRAW",
+        "STRAY",
+        "STRIP",
+        "STUMP",
+        "SUPER",
+        "SWAMP",
+        "SWEAR",
+        "SWEEP",
+        "SWEET",
+        "SWIFT",
+        "SWILL",
+        "SWORE",
+        "SWORN",
+        "SYRUP",
+        "TABLE",
+        "TAUNT",
+        "TENSE",
+        "TENTH",
+        "THEIR",
+        "THERE",
+        "THICK",
+        "THINK",
+        "THIRD",
+        "THORN",
+        "THOSE",
+        "THREE",
+        "THREW",
+        "THUMB",
+        "TIGER",
+        "TITHE",
+        "TITLE",
+        "TODAY",
+        "TOKEN",
+        "TORSO",
+        "TOTAL",
+        "TOUCH",
+        "TOUGH",
+        "TOWER",
+        "TRACE",
+        "TRACK",
+        "TRADE",
+        "TRAIL",
+        "TRAIN",
+        "TRAIT",
+        "TRAWL",
+        "TRIAL",
+        "TRIBE",
+        "TRICK",
+        "TRIED",
+        "TRITE",
+        "TROMP",
+        "TROOP",
+        "TROTH",
+        "TROUT",
+        "TROVE",
+        "TRUCE",
+        "TRUCK",
+        "TRUMP",
+        "TRUNK",
+        "TRYST",
+        "TULIP",
+        "TUMMY",
+        "TUNIC",
+        "TWEED",
+        "TWIRL",
+        "TWIST",
+        "TYPED",
+        "UDDER",
+        "ULTRA",
+        "UNCLE",
+        "UNDER",
+        "UNIFY",
+        "UNLIT",
+        "UNZIP",
+        "UPPER",
+        "UPSET",
+        "USHER",
+        "UTTER",
+        "VAGUE",
+        "VALID",
+        "VALUE",
+        "VALVE",
+        "VAPOR",
+        "VAULT",
+        "VICAR",
+        "VIGOR",
+        "VIOLA",
+        "VIRAL",
+        "VIRUS",
+        "VIVID",
+        "VOCAL",
+        "VODKA",
+        "VOILA",
+        "VOTER",
+        "WADDLE",
+        "WALTZ",
+        "WASTE",
+        "WATCH",
+        "WATER",
+        "WEARY",
+        "WEAVE",
+        "WEDGE",
+        "WEIGH",
+        "WEIRD",
+        "WHALE",
+        "WHEAT",
+        "WHEEL",
+        "WHERE",
+        "WHICH",
+        "WHILE",
+        "WHIRL",
+        "WHOLE",
+        "WHOSE",
+        "WIELD",
+        "WINDY",
+        "WITCH",
+        "WOMEN",
+        "WORLD",
+        "WORRY",
+        "WORST",
+        "WORTH",
+        "WOULD",
+        "WOUND",
+        "WRATH",
+        "WRITE",
+        "YACHT",
+        "YEARN",
+        "YIELD",
+        "YOUNG",
+        "YOUTH",
+        "YUMMY",
+        "ZEBRA",
+        "ZONAL",
+        "ZONED",
+        "ZONES",
+      ]);
+
+      // ── CONSTANTS ─────────────────────────────────────────────────────────────────
+      const SIZE = 15;
+      const CENTER = 7;
+
+      const LETTER_SCORES = {
+        A: 1,
+        B: 3,
+        C: 3,
+        D: 2,
+        E: 1,
+        F: 4,
+        G: 2,
+        H: 4,
+        I: 1,
+        J: 8,
+        K: 5,
+        L: 1,
+        M: 3,
+        N: 1,
+        O: 1,
+        P: 3,
+        Q: 10,
+        R: 1,
+        S: 1,
+        T: 1,
+        U: 1,
+        V: 4,
+        W: 4,
+        X: 8,
+        Y: 4,
+        Z: 10,
+        "?": 0,
+      };
+
+      // Board multiplier layout (TW=tripleWord, DW=doubleWord, TL=tripleLetter, DL=doubleLetter)
+      const SQUARE_TYPES = (() => {
+        const grid = Array.from({ length: 15 }, () => Array(15).fill("N"));
+        const set = (positions, type) =>
+          positions.forEach(([r, c]) => {
+            grid[r][c] = type;
+          });
+
+        // Triple Word
+        set(
+          [
+            [0, 0],
+            [0, 7],
+            [0, 14],
+            [7, 0],
+            [7, 14],
+            [14, 0],
+            [14, 7],
+            [14, 14],
+          ],
+          "TW",
+        );
+        // Double Word (and center star)
+        set(
+          [
+            [1, 1],
+            [2, 2],
+            [3, 3],
+            [4, 4],
+            [10, 10],
+            [11, 11],
+            [12, 12],
+            [13, 13],
+            [1, 13],
+            [2, 12],
+            [3, 11],
+            [4, 10],
+            [10, 4],
+            [11, 3],
+            [12, 2],
+            [13, 1],
+          ],
+          "DW",
+        );
+        grid[7][7] = "ST"; // center star
+        // Triple Letter
+        set(
+          [
+            [1, 5],
+            [1, 9],
+            [5, 1],
+            [5, 5],
+            [5, 9],
+            [5, 13],
+            [9, 1],
+            [9, 5],
+            [9, 9],
+            [9, 13],
+            [13, 5],
+            [13, 9],
+          ],
+          "TL",
+        );
+        // Double Letter
+        set(
+          [
+            [0, 3],
+            [0, 11],
+            [2, 6],
+            [2, 8],
+            [3, 0],
+            [3, 7],
+            [3, 14],
+            [6, 2],
+            [6, 6],
+            [6, 8],
+            [6, 12],
+            [7, 3],
+            [7, 11],
+            [8, 2],
+            [8, 6],
+            [8, 8],
+            [8, 12],
+            [11, 0],
+            [11, 7],
+            [11, 14],
+            [12, 6],
+            [12, 8],
+            [14, 3],
+            [14, 11],
+          ],
+          "DL",
+        );
+        return grid;
+      })();
+
+      function buildTileBag() {
+        const dist = {
+          A: 9,
+          B: 2,
+          C: 2,
+          D: 4,
+          E: 12,
+          F: 2,
+          G: 3,
+          H: 2,
+          I: 9,
+          J: 1,
+          K: 1,
+          L: 4,
+          M: 2,
+          N: 6,
+          O: 8,
+          P: 2,
+          Q: 1,
+          R: 6,
+          S: 4,
+          T: 6,
+          U: 4,
+          V: 2,
+          W: 2,
+          X: 1,
+          Y: 2,
+          Z: 1,
+          "?": 2,
+        };
+        const bag = [];
+        Object.entries(dist).forEach(([l, n]) => {
+          for (let i = 0; i < n; i++) bag.push(l);
+        });
+        return bag;
+      }
+
+      // ── STATE ─────────────────────────────────────────────────────────────────────
+      let boardState = Array.from({ length: SIZE }, () =>
+        Array.from({ length: SIZE }, () => ({
+          letter: null,
+          locked: false,
+          blankAs: null,
+        })),
+      );
+      let players = [
+        { score: 0, rack: [] },
+        { score: 0, rack: [] },
+      ];
+      let currentPlayer = 0;
+      let selectedIdx = null;
+      let placedThisTurn = []; // [{r,c,letter,blankAs}]
+      let tileBag = buildTileBag();
+      let consecutivePasses = 0;
+      let pendingBlankPlacement = null; // {r,c} waiting for blank chooser
+
+      // ── INIT ──────────────────────────────────────────────────────────────────────
+      function initGame() {
+        shuffle(tileBag);
+        drawTiles(0, 7);
+        drawTiles(1, 7);
+        renderAll();
+        buildAlphaGrid();
+      }
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+      }
+
+      function drawTiles(pIdx, count) {
+        const rack = players[pIdx].rack;
+        while (rack.length < 7 && tileBag.length > 0 && count-- > 0) {
+          rack.push(tileBag.pop());
+        }
+      }
+
+      // ── RENDER ────────────────────────────────────────────────────────────────────
+      function renderAll() {
+        renderBoard();
+        renderRack();
+        updateScores();
+      }
+
+      function renderBoard() {
+        const boardDiv = document.getElementById("board");
+        boardDiv.innerHTML = "";
+
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const cell = boardState[r][c];
+            const sqType = SQUARE_TYPES[r][c];
+            const sq = document.createElement("div");
+
+            let typeClass = "sq-normal";
+            let label = "";
+            if (!cell.letter) {
+              if (sqType === "TW") {
+                typeClass = "sq-tw";
+                label = "TW";
+              } else if (sqType === "DW") {
+                typeClass = "sq-dw";
+                label = "DW";
+              } else if (sqType === "TL") {
+                typeClass = "sq-tl";
+                label = "TL";
+              } else if (sqType === "DL") {
+                typeClass = "sq-dl";
+                label = "DL";
+              } else if (sqType === "ST") {
+                typeClass = "sq-star";
+                label = "★";
+              }
+            }
+
+            const isNew = placedThisTurn.some((p) => p.r === r && p.c === c);
+            sq.className =
+              `sq ${typeClass}` +
+              (cell.locked ? " locked" : "") +
+              (cell.letter ? " has-tile" : "") +
+              (isNew ? " new-tile" : "");
+
+            if (cell.letter) {
+              const displayLetter = cell.blankAs || cell.letter;
+              const tile = document.createElement("div");
+              tile.className = "board-tile";
+              const letterSpan = document.createElement("span");
+              letterSpan.className = "tile-letter";
+              letterSpan.textContent = displayLetter;
+              const pts = document.createElement("span");
+              pts.className = "tile-pts";
+              pts.textContent =
+                cell.letter === "?" ? "" : LETTER_SCORES[cell.letter] || "";
+              tile.appendChild(letterSpan);
+              tile.appendChild(pts);
+              sq.appendChild(tile);
+            } else {
+              sq.textContent = label;
+            }
+
+            sq.onclick = () => handleBoardClick(r, c);
+            boardDiv.appendChild(sq);
+          }
+        }
+      }
+
+      function renderRack() {
+        const rackDiv = document.getElementById("rack");
+        rackDiv.innerHTML = "";
+        document.getElementById("rackLabel").textContent =
+          `Player ${currentPlayer + 1}'s Rack`;
+
+        players[currentPlayer].rack.forEach((letter, i) => {
+          const t = document.createElement("div");
+          const displayL = letter === "?" ? "" : letter;
+          t.className =
+            "rack-tile" +
+            (selectedIdx === i ? " selected" : "") +
+            (letter === "?" ? " blank-tile" : "");
+          t.innerHTML = `<span>${displayL}</span><span class="tile-pts">${letter === "?" ? "?" : LETTER_SCORES[letter]}</span>`;
+          t.onclick = () => {
+            selectedIdx = i;
+            renderAll();
+          };
+          rackDiv.appendChild(t);
+        });
+      }
+
+      function updateScores() {
+        document.getElementById("score0").textContent = players[0].score;
+        document.getElementById("score1").textContent = players[1].score;
+        document.getElementById("bagCount").textContent = tileBag.length;
+        document.getElementById("card0").className =
+          "player-card" + (currentPlayer === 0 ? " active" : "");
+        document.getElementById("card1").className =
+          "player-card" + (currentPlayer === 1 ? " active" : "");
+      }
+
+      // ── BOARD CLICK ───────────────────────────────────────────────────────────────
+      function handleBoardClick(r, c) {
+        if (boardState[r][c].letter || boardState[r][c].locked) return;
+        if (selectedIdx === null) {
+          setMsg("Select a tile from your rack first.", "info");
+          return;
+        }
+
+        const letter = players[currentPlayer].rack[selectedIdx];
+
+        if (letter === "?") {
+          pendingBlankPlacement = { r, c };
+          openBlankChooser();
+          return;
+        }
+
+        placeTile(r, c, letter, null);
+      }
+
+      function placeTile(r, c, letter, blankAs) {
+        players[currentPlayer].rack.splice(selectedIdx, 1);
+        boardState[r][c] = { letter, locked: false, blankAs };
+        placedThisTurn.push({ r, c, letter, blankAs });
+        selectedIdx = null;
+        renderAll();
+        setMsg("");
+      }
+
+      // ── BLANK CHOOSER ──────────────────────────────────────────────────────────────
+      function buildAlphaGrid() {
+        const grid = document.getElementById("alphaGrid");
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach((l) => {
+          const btn = document.createElement("button");
+          btn.className = "alpha-btn";
+          btn.textContent = l;
+          btn.onclick = () => confirmBlank(l);
+          grid.appendChild(btn);
+        });
+      }
+
+      function openBlankChooser() {
+        document.getElementById("blankChooser").classList.add("show");
+      }
+      function closeBlankChooser() {
+        document.getElementById("blankChooser").classList.remove("show");
+        pendingBlankPlacement = null;
+      }
+
+      function confirmBlank(letter) {
+        if (!pendingBlankPlacement) return;
+        const { r, c } = pendingBlankPlacement;
+        closeBlankChooser();
+        placeTile(r, c, "?", letter);
+      }
+
+      // ── RECALL ────────────────────────────────────────────────────────────────────
+      function recallTiles() {
+        placedThisTurn.forEach((p) => {
+          players[currentPlayer].rack.push(p.letter);
+          boardState[p.r][p.c] = { letter: null, locked: false, blankAs: null };
+        });
+        placedThisTurn = [];
+        selectedIdx = null;
+        renderAll();
+        setMsg("Tiles recalled.", "info");
+      }
+
+      // ── SUBMIT ────────────────────────────────────────────────────────────────────
+      function submitTurn() {
+        if (placedThisTurn.length === 0) {
+          setMsg("Place at least one tile first.", "bad");
+          return;
+        }
+
+        const error = validatePlacement();
+        if (error) {
+          setMsg(error, "bad");
+          return;
+        }
+
+        const { words, score, error: scoreError } = calculateScore();
+        if (scoreError) {
+          setMsg(scoreError, "bad");
+          return;
+        }
+
+        // Validate all words
+        for (const { word } of words) {
+          if (!DICTIONARY.has(word)) {
+            setMsg(
+              `"${word}" is not a valid word. Try again or recall tiles.`,
+              "bad",
+            );
+            return;
+          }
+        }
+
+        // Apply score
+        players[currentPlayer].score += score;
+        placedThisTurn.forEach((p) => {
+          boardState[p.r][p.c].locked = true;
+        });
+
+        const wordList = words.map((w) => w.word).join(", ");
+        const msg = `${wordList} — +${score} pts!`;
+
+        placedThisTurn = [];
+        selectedIdx = null;
+        consecutivePasses = 0;
+        drawTiles(currentPlayer, 7);
+        currentPlayer = 1 - currentPlayer;
+        renderAll();
+
+        setMsg(msg, "good");
+        flashScore(`+${score}`);
+
+        checkGameOver();
+      }
+
+      // ── VALIDATION ────────────────────────────────────────────────────────────────
+      function validatePlacement() {
+        const placed = placedThisTurn;
+
+        // First move must cover center
+        const hasLockedTiles = boardState.some((row) =>
+          row.some((c) => c.locked),
+        );
+        if (!hasLockedTiles) {
+          if (!placed.some((p) => p.r === CENTER && p.c === CENTER)) {
+            return "First word must cover the center square (★).";
+          }
+          if (placed.length < 2)
+            return "First word must be at least 2 letters.";
+          return null;
+        }
+
+        // Check all tiles are in one row or one column
+        const rows = [...new Set(placed.map((p) => p.r))];
+        const cols = [...new Set(placed.map((p) => p.c))];
+
+        if (rows.length > 1 && cols.length > 1)
+          return "Tiles must be placed in a single row or column.";
+
+        // Check no gaps (including existing locked tiles)
+        if (rows.length === 1) {
+          const r = rows[0];
+          const minC = Math.min(...placed.map((p) => p.c));
+          const maxC = Math.max(...placed.map((p) => p.c));
+          for (let c = minC; c <= maxC; c++) {
+            if (!boardState[r][c].letter)
+              return "Tiles cannot have gaps between them.";
+          }
+        } else {
+          const c = cols[0];
+          const minR = Math.min(...placed.map((p) => p.r));
+          const maxR = Math.max(...placed.map((p) => p.r));
+          for (let r = minR; r <= maxR; r++) {
+            if (!boardState[r][c].letter)
+              return "Tiles cannot have gaps between them.";
+          }
+        }
+
+        // Must connect to existing tiles
+        const touchesExisting = placed.some((p) => {
+          return [
+            [0, 1],
+            [0, -1],
+            [1, 0],
+            [-1, 0],
+          ].some(([dr, dc]) => {
+            const nr = p.r + dr,
+              nc = p.c + dc;
+            return (
+              nr >= 0 &&
+              nr < SIZE &&
+              nc >= 0 &&
+              nc < SIZE &&
+              boardState[nr][nc].locked
+            );
+          });
+        });
+        if (!touchesExisting)
+          return "New tiles must connect to existing tiles on the board.";
+
+        return null;
+      }
+
+      // ── SCORING ───────────────────────────────────────────────────────────────────
+      function calculateScore() {
+        const newCells = new Set(placedThisTurn.map((p) => `${p.r},${p.c}`));
+        const words = [];
+        let totalScore = 0;
+
+        // Determine primary direction
+        const rows = [...new Set(placedThisTurn.map((p) => p.r))];
+        const cols = [...new Set(placedThisTurn.map((p) => p.c))];
+        const horizontal = rows.length === 1;
+
+        // Find the main word
+        const mainWord = getWordAt(
+          placedThisTurn[0].r,
+          placedThisTurn[0].c,
+          horizontal,
+          newCells,
+        );
+        if (mainWord) words.push(mainWord);
+
+        // Find cross words
+        placedThisTurn.forEach((p) => {
+          const crossWord = getWordAt(p.r, p.c, !horizontal, newCells);
+          if (crossWord && crossWord.word.length >= 2) words.push(crossWord);
+        });
+
+        // Deduplicate
+        const seen = new Set();
+        const uniqueWords = words.filter((w) => {
+          if (seen.has(w.word + w.r + w.c)) return false;
+          seen.add(w.word + w.r + w.c);
+          return true;
+        });
+
+        uniqueWords.forEach((w) => (totalScore += w.score));
+
+        // Bingo bonus (all 7 tiles)
+        if (placedThisTurn.length === 7) totalScore += 50;
+
+        return { words: uniqueWords, score: totalScore };
+      }
+
+      function getWordAt(r, c, horizontal, newCells) {
+        let startR = r,
+          startC = c;
+
+        // Find start
+        if (horizontal) {
+          while (startC > 0 && boardState[startR][startC - 1].letter) startC--;
+        } else {
+          while (startR > 0 && boardState[startR - 1][startC].letter) startR--;
+        }
+
+        let word = "",
+          wordScore = 0,
+          wordMult = 1,
+          cr = startR,
+          cc = startC;
+
+        while (cr < SIZE && cc < SIZE && boardState[cr][cc].letter) {
+          const cell = boardState[cr][cc];
+          const displayL = cell.blankAs || cell.letter;
+          const letterVal =
+            cell.letter === "?" ? 0 : LETTER_SCORES[cell.letter] || 0;
+          const sqType = SQUARE_TYPES[cr][cc];
+          const isNew = newCells.has(`${cr},${cc}`);
+
+          word += displayL;
+
+          if (isNew && !cell.locked) {
+            if (sqType === "DL") wordScore += letterVal * 2;
+            else if (sqType === "TL") wordScore += letterVal * 3;
+            else wordScore += letterVal;
+            if (sqType === "DW" || sqType === "ST") wordMult *= 2;
+            else if (sqType === "TW") wordMult *= 3;
+          } else {
+            wordScore += letterVal;
+          }
+
+          if (horizontal) cc++;
+          else cr++;
+        }
+
+        if (word.length < 2) return null;
+        return { word, score: wordScore * wordMult, r: startR, c: startC };
+      }
+
+      // ── PASS / EXCHANGE ───────────────────────────────────────────────────────────
+      function passTurn() {
+        recallTiles();
+        consecutivePasses++;
+        if (consecutivePasses >= 4) {
+          endGame();
+          return;
+        }
+        currentPlayer = 1 - currentPlayer;
+        renderAll();
+        setMsg(
+          `Player ${currentPlayer === 0 ? 2 : 1} passed. Player ${currentPlayer + 1}'s turn.`,
+          "info",
+        );
+      }
+
+      let exchangeSelected = [];
+      function openExchange() {
+        if (tileBag.length < 1) {
+          setMsg("Not enough tiles in the bag to exchange.", "bad");
+          return;
+        }
+        recallTiles();
+        exchangeSelected = [];
+        const rack = document.getElementById("exchangeRack");
+        rack.innerHTML = "";
+        players[currentPlayer].rack.forEach((letter, i) => {
+          const t = document.createElement("div");
+          t.className = "modal-tile";
+          t.innerHTML = `${letter === "?" ? "?" : letter}<span class="tile-pts">${LETTER_SCORES[letter] || "?"}</span>`;
+          t.onclick = () => {
+            if (exchangeSelected.includes(i)) {
+              exchangeSelected = exchangeSelected.filter((x) => x !== i);
+              t.classList.remove("exchange-selected");
+            } else {
+              exchangeSelected.push(i);
+              t.classList.add("exchange-selected");
+            }
+          };
+          rack.appendChild(t);
+        });
+        document.getElementById("exchangeOverlay").classList.add("show");
+      }
+
+      function closeExchange() {
+        document.getElementById("exchangeOverlay").classList.remove("show");
+      }
+
+      function confirmExchange() {
+        if (exchangeSelected.length === 0) {
+          setMsg("Select tiles to exchange.", "bad");
+          closeExchange();
+          return;
+        }
+        const toReturn = exchangeSelected.map(
+          (i) => players[currentPlayer].rack[i],
+        );
+        players[currentPlayer].rack = players[currentPlayer].rack.filter(
+          (_, i) => !exchangeSelected.includes(i),
+        );
+        drawTiles(currentPlayer, toReturn.length);
+        toReturn.forEach((l) => tileBag.unshift(l));
+        shuffle(tileBag);
+        closeExchange();
+        consecutivePasses = 0;
+        currentPlayer = 1 - currentPlayer;
+        renderAll();
+        setMsg(
+          `Exchanged ${toReturn.length} tile(s). Player ${currentPlayer + 1}'s turn.`,
+          "info",
+        );
+      }
+
+      // ── GAME OVER ─────────────────────────────────────────────────────────────────
+      function checkGameOver() {
+        if (players[currentPlayer].rack.length === 0 && tileBag.length === 0)
+          endGame();
+      }
+
+      function endGame() {
+        const winner =
+          players[0].score > players[1].score
+            ? 1
+            : players[1].score > players[0].score
+              ? 2
+              : 0;
+        const msg =
+          winner === 0
+            ? `Game over! It's a tie at ${players[0].score} points each!`
+            : `Game over! Player ${winner} wins with ${players[winner - 1].score} pts vs ${players[2 - winner].score} pts!`;
+        setMsg(msg, "good");
+      }
+
+      // ── UTILS ─────────────────────────────────────────────────────────────────────
+      function setMsg(text, type = "") {
+        const el = document.getElementById("message");
+        el.textContent =
+          text ||
+          "Select a tile from your rack, then click the board to place it.";
+        el.className = "message" + (type ? " " + type : "");
+      }
+
+      function flashScore(text) {
+        const el = document.createElement("div");
+        el.className = "score-flash";
+        el.textContent = text;
+        el.style.left = "50%";
+        el.style.top = "40%";
+        el.style.transform = "translateX(-50%)";
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1600);
+      }
+
+      initGame();
+    </script>
+  </body>
+</html>

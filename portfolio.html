@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>I am Olisa</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 5px 20px;
+        box-sizing: border-box;
+      }
+      .IntroCard {
+        display: flex;
+        flex-direction: row;
+        width: 100%;
+        padding-left: 30px;
+      }
+
+      .Image,
+      .Videos,
+      .Voice {
+        flex: 1;
+        min-width: 0; /* this is the key fix */
+      }
+
+      .Image img,
+      .Videos video {
+        width: 100%; /* makes media fit its container */
+      }
+    </style>
+  </head>
+  <body>
+    <h1>This is Olisa</h1>
+    <h3>Welcome to my page</h3>
+    <p>Discover who Olisa really is...</p>
+
+    <div class="IntroCard">
+      <div class="Image">
+        <img src="./image/Snapchat-1837952748.jpg" alt="" />
+      </div>
+
+      <div class="Videos">
+        <h3>Listen to this...</h3>
+        <video
+          src="/video/VID_20260204_230717 20260204-232648.mp4"
+          controls
+        ></video>
+      </div>
+
+      <div class="Voice">
+        <h4>I guess you want to put a name to this voice</h4>
+        <audio src="./audio/Recording.m4a" controls>
+          Syckk! That was my Sister voice!
+        </audio>
+      </div>
+    </div>
+  </body>
+</html>
